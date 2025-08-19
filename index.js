@@ -1,3 +1,18 @@
+import OpenAI from 'openai';
+
+// Load API key from environment variable or prompt user
+const getApiKey = async () => {
+  // Option 1: Try to load from environment variable (if using Node.js backend)
+  if (typeof process !== 'undefined' && process.env.OPENAI_API_KEY) {
+    return process.env.OPENAI_API_KEY;
+  }
+  
+  // Option 2: For client-side, you'll need to handle this differently
+  // You could fetch from your backend or prompt the user
+  return prompt('Please enter your OpenAI API key:');
+};
+
+
 // Translation mappings
 const translations = {
     french: {
@@ -73,8 +88,43 @@ function translateText(text, targetLanguage) {
     return defaultMessages[targetLanguage] || 'Translation not available';
 }
 
+async function translate(text, language) {
+
+    const myMessages = [
+        {
+            role: 'system',
+            content: `You are a language translator. Given text, translate the text into ${language}`
+        },
+        {
+            role: 'user',
+            content: text
+        }
+    ]
+ 
+   try {
+    const opai = new OpenAI({
+        apiKey: await getApiKey(),
+        dangerouslyAllowBrowser: true
+    })
+
+ 
+    const response = await opai.chat.completions.create({
+        model: 'gpt-4',
+        messages: myMessages
+    })
+ 
+    console.log(response)
+    return response.choices[0].message.content
+    
+  } catch (e) {
+    console.log(e.message)
+  }
+  
+}
+
+
 // Show translation result
-function showTranslationResult() {
+async function showTranslationResult() {
     const inputValue = inputText.value.trim();
     const selectedLanguage = getSelectedLanguage();
     
@@ -83,13 +133,19 @@ function showTranslationResult() {
         return;
     }
     
-    // Set the original and translated text
+    // Set the original text
     originalText.textContent = inputValue;
-    translatedText.textContent = translateText(inputValue, selectedLanguage);
+    
+    // Show loading message
+    translatedText.textContent = 'Translating...';
     
     // Switch screens
     inputScreen.classList.add('hidden');
     resultScreen.classList.remove('hidden');
+    
+    // Get translation and update
+    const translation = await translate(inputValue, selectedLanguage);
+    translatedText.textContent = translation;
 }
 
 // Show input screen
